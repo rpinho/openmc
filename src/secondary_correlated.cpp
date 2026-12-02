@@ -261,6 +261,10 @@ void CorrelatedAngleEnergy::sample(
   double E_in, double& E_out, double& mu, uint64_t* seed) const
 {
   mu = sample_dist(E_in, E_out, seed).sample(seed).first;
+
+  // Make sure mu is in range [-1,1]
+  if (std::abs(mu) > 1.0)
+    mu = std::copysign(1.0, mu);
 }
 
 double CorrelatedAngleEnergy::sample_energy_and_pdf(

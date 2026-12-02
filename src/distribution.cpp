@@ -573,12 +573,24 @@ double Tabular::sample_unbiased(uint64_t* seed) const
     double p_i1 = p_[i + 1];
 
     double m = (p_i1 - p_i) / (x_i1 - x_i);
+    double area = c - c_i;
     if (m == 0.0) {
-      return x_i + (c - c_i) / p_i;
+      return x_i + area / p_i;
     } else {
-      return x_i +
-             (std::sqrt(std::max(0.0, p_i * p_i + 2 * m * (c - c_i))) - p_i) /
-               m;
+      double disc = p_i * p_i + 2 * m * area;
+      if (!(disc > 0.0)) {
+        // The discriminant is zero, negative (p and c slightly inconsistent)
+        // or NaN (m overflows on a very narrow bin). Keep the previous result
+        // with sqrt(max(0, disc)) = 0, bit for bit.
+        return x_i + (0.0 - p_i) / m;
+      }
+      // Area equals the offset times the mean density on that interval.
+      // This avoids subtracting nearly equal roots for a nearly flat PDF.
+      // Keep the result inside the bin: when the slope or discriminant has
+      // lost precision (e.g. subnormal on a very wide bin), or when a
+      // supplied CDF disagrees with p, the offset can exceed the bin width.
+      double avg_density = 0.5 * (p_i + std::sqrt(disc));
+      return std::min(std::max(x_i + area / avg_density, x_i), x_i1);
     }
   } else if (interp_ == Interpolation::log_lin) {
     // Log-linear interpolation
